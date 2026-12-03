@@ -1,7 +1,7 @@
 # Project Setup Roadmap (my own "cookiecutter-django")
 
 The setup I keep repeating in `quiz_craft` and `yawmia`, as an ordered map.
-Each phase will get its own file (`01_...md`, `02_...md`, …) once I've built it by hand.
+Each phase gets its own file once I've built it by hand: [Phase 0 — Machine tools](./01_machine_tools.md).
 
 ---
 
