@@ -28,6 +28,10 @@ A comprehensive collection of developer cheat sheets for quick reference. Each c
   - Performance monitoring
   - Common use cases (caching, sessions, rate limiting, leaderboards)
 
+### Project Setup (my own template)
+- **[Project Setup Roadmap](./project-setup/00_roadmap.md)** - Ordered phases from an empty folder to the first line of app code
+  - uv, pre-commit, env files, Docker Compose, GitHub Actions, GHCR, deploy
+
 ### Version Control & DevOps
 - **[Docker](./docker_cheat_sheet.md)** - Docker containerization and orchestration
   - Installation (Linux, macOS, Windows)
