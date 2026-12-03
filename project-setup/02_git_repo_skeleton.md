@@ -83,6 +83,7 @@ htmlcov/
 staticfiles/
 media/
 *.mo
+db.sqlite3
 
 # --- Node (if a frontend is added later) ---
 node_modules/
