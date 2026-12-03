@@ -52,6 +52,9 @@ A comprehensive collection of developer cheat sheets for quick reference. Each c
   - Git hooks and aliases
   - Best practices and troubleshooting
 
+- **[Git — My Workflow](./git_my_workflow.md)** - Mental model + my routine: branches, Claude/Copilot & Dependabot PRs, server pulls
+- **[Git — Scenarios](./git_scenarios.md)** - "Something went wrong, what do I type?" playbook for my stack
+
 - **[SSH](./ssh_cheat_sheet.md)** - SSH usage and security
   - Key generation and management
   - Remote server connections
@@ -59,11 +62,6 @@ A comprehensive collection of developer cheat sheets for quick reference. Each c
   - SCP and SFTP file transfers
   - Security best practices
   - Comprehensive troubleshooting guide
-
-- **[Git & GitHub Workflow](./Git&GitHub_work_flow_CheatSheet)** - Example workflow script
-  - Feature branch workflow
-  - Pull request process
-  - Branch management automation
 
 ### Frontend Development
 - **[Next.js Google Fonts](./next-google-fonts.md)** - Next.js font optimization
