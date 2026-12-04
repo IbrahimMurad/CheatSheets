@@ -26,6 +26,7 @@ settings reading `env(...)` via **django-environ**.
 
 Who puts the variables into `os.environ`? **Not Django.** `docker compose` does it (`env_file:` in Phase 5).
 Django only *reads* them. So I never call `environ.Env.read_env()`: one less place where values hide.
+(Phase 4 works without Docker: every value has a local default. Phase 5 starts feeding the env files in.)
 
 ---
 
@@ -93,7 +94,7 @@ POSTGRES_PORT=5432
 POSTGRES_DB=django_starter
 # Not "postgres": the backup scripts refuse to run as the superuser.
 POSTGRES_USER=django_starter
-# Letters and digits only: it ends up inside DATABASE_URL.
+# python -c "import secrets; print(secrets.token_urlsafe(32))"
 POSTGRES_PASSWORD=
 ```
 
@@ -113,7 +114,7 @@ uv add django-environ
 | Setting | `base.py` | `local.py` | `test.py` | `production.py` |
 |---------|-----------|------------|-----------|-----------------|
 | `SECRET_KEY` | — | env, insecure default | env, insecure default | **env, required** |
-| `DATABASES` | — | `DATABASE_URL`, default SQLite | `DATABASE_URL`, default SQLite in memory | **`DATABASE_URL`, required** |
+| `DATABASES` | `postgres_database()` helper | Postgres if `POSTGRES_HOST` set, else SQLite | same, SQLite in memory | **Postgres, required** |
 | `DEBUG` | `env.bool(…, default=False)` | `True` | (False) | (False) |
 | `ALLOWED_HOSTS` | `[]` | localhost | (test client is allowed) | **env list, required** |
 | `MAILERS` | console | (console) | locmem | **SMTP from env** |
@@ -129,7 +130,19 @@ env = environ.Env()          # reads os.environ; Docker compose fills it
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
 TIME_ZONE = env("DJANGO_TIME_ZONE", default="UTC")
 ADMIN_URL = env("DJANGO_ADMIN_URL", default="admin/")
-# delete the DATABASES block: each environment defines its own
+
+# Database: built from the POSTGRES_* variables, the same ones the postgres
+# container reads (.envs/*/.postgres), so the password is written only once.
+# Each environment decides whether Postgres is required (replaces the generated DATABASES block).
+def postgres_database() -> dict[str, Any]:
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "HOST": env("POSTGRES_HOST"),
+        "PORT": env.int("POSTGRES_PORT", default=5432),
+        "NAME": env("POSTGRES_DB"),
+        "USER": env("POSTGRES_USER"),
+        "PASSWORD": env("POSTGRES_PASSWORD"),
+    }
 
 # Django 6.1: email is configured with MAILERS (EMAIL_BACKEND & co. are deprecated).
 # Typed so the other settings files can add OPTIONS without mypy complaining.
@@ -156,16 +169,36 @@ urlpatterns = [
 from .base import *  # noqa: F403
 from .base import BASE_DIR
 from .base import env
+from .base import postgres_database
 
 DEBUG = True
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="django-insecure-local-only-change-me")
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0"]  # noqa: S104
 
-# Postgres in Docker (DATABASE_URL is built by the entrypoint, Phase 5);
-# SQLite when running `uv run` on the host without it.
-DATABASES = {
-    "default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
-}
+# Postgres in Docker (POSTGRES_HOST comes from .envs/.local/.postgres);
+# SQLite when running `uv run` on the host without Docker.
+if env("POSTGRES_HOST", default=""):
+    DATABASES = {"default": postgres_database()}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        },
+    }
+
+# Email: Mailpit when running in Docker (Phase 5 adds DJANGO_EMAIL_HOST=mailpit
+# to .envs/.local/.django), otherwise base.py's console backend.
+if env("DJANGO_EMAIL_HOST", default=""):
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": env("DJANGO_EMAIL_HOST"),
+                "port": env.int("DJANGO_EMAIL_PORT", default=1025),
+            },
+        },
+    }
 ```
 
 `test.py`
@@ -174,11 +207,17 @@ DATABASES = {
 
 from .base import *  # noqa: F403
 from .base import env
+from .base import postgres_database
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="django-insecure-test-only")
 
-# CI and Docker set DATABASE_URL (Postgres); plain `uv run pytest` uses SQLite.
-DATABASES = {"default": env.db("DATABASE_URL", default="sqlite://:memory:")}
+# Postgres in Docker and CI; SQLite in memory for a quick `uv run pytest` on the host.
+if env("POSTGRES_HOST", default=""):
+    DATABASES = {"default": postgres_database()}
+else:
+    DATABASES = {
+        "default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"},
+    }
 
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
@@ -192,6 +231,7 @@ MAILERS = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend
 
 from .base import *  # noqa: F403
 from .base import env
+from .base import postgres_database
 
 # No defaults: a missing variable stops the app at startup (ImproperlyConfigured)
 # instead of running with a guessable key or the wrong database.
@@ -199,7 +239,7 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
 
-DATABASES = {"default": env.db("DATABASE_URL")}
+DATABASES = {"default": postgres_database()}  # POSTGRES_* required
 DATABASES["default"]["CONN_MAX_AGE"] = env.int("CONN_MAX_AGE", default=60)
 DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
@@ -245,10 +285,12 @@ LOGGING = {
 - `check --deploy` **errors** (`mail.E001`) if production uses the console backend: email has to be real in production.
 - A settings crash also breaks **mypy** (`Error constructing plugin instance of NewSemanalDjangoPlugin`), because django-stubs imports the test settings. Fix the settings and mypy recovers.
 
-🧠 **`DATABASE_URL`**: one string instead of a 6-key dict:
-`postgres://USER:PASSWORD@HOST:PORT/NAME` → `env.db()` turns it into `DATABASES["default"]`.
-Where does it come from? The Docker entrypoint (Phase 5) **builds** it from the `POSTGRES_*` variables, so the
-password is written once, in `.postgres`. That's also why the password must be URL-safe (letters + digits).
+🧠 **Why `POSTGRES_*` and not `DATABASE_URL`?** cookiecutter-django (and quiz_craft/yawmia) builds a
+`DATABASE_URL` in the container's **entrypoint** script. But `docker compose exec` **skips the entrypoint**:
+when I tested it, `docker compose exec django python manage.py shell` silently connected to **SQLite** while the site
+used Postgres. Reading the same `POSTGRES_*` variables the postgres container uses works for `exec`, `run`, CI and
+production alike, needs no entrypoint, and the password no longer has to be URL-safe.
+(`env.db("DATABASE_URL")` is still the right tool on hosts that *give* you a URL: Heroku, Render, Railway.)
 
 ---
 
@@ -268,7 +310,8 @@ uv run python manage.py check --settings=config.settings.production
 #   → ImproperlyConfigured: Set the DJANGO_SECRET_KEY environment variable   (correct!)
 
 DJANGO_SECRET_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(50))") \
-DJANGO_ALLOWED_HOSTS=example.com DATABASE_URL=sqlite:////tmp/x.db DJANGO_EMAIL_HOST=smtp.example.com \
+DJANGO_ALLOWED_HOSTS=example.com DJANGO_EMAIL_HOST=smtp.example.com \
+POSTGRES_HOST=localhost POSTGRES_DB=x POSTGRES_USER=x POSTGRES_PASSWORD=x \
   uv run python manage.py check --deploy --settings=config.settings.production   # → no issues
 uv run pre-commit run --all-files                                    # all pass (mypy included)
 git status --short .envs                                             # only .local/ and .production.example/
