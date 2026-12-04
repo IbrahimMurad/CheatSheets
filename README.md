@@ -33,6 +33,7 @@ A comprehensive collection of developer cheat sheets for quick reference. Each c
   - [0 Machine tools](./project-setup/01_machine_tools.md) · [1 Git repo](./project-setup/02_git_repo_skeleton.md) · [2 uv + Django](./project-setup/03_uv_django_project.md) · [3 Quality gates](./project-setup/04_quality_gates.md) · [4 Env + settings](./project-setup/05_env_settings.md)
   - [5 Local Docker](./project-setup/06_local_docker.md) · [6 CI](./project-setup/07_ci_github_actions.md) · [7 Production images](./project-setup/08_production_images.md) · [8 GHCR](./project-setup/09_ghcr_registry.md) · [9 Server & deploys](./project-setup/10_deploy_server.md)
   - [Add-ons: Redis + Celery](./project-setup/11_addons.md)
+- **[django-starter](./django-starter/SKILL.md)** - The whole roadmap as one script: `django-starter/new-project.sh` (prompts like cookiecutter, one commit per phase)
 
 ### Python Tooling
 - **[uv](./uv_cheat_sheet.md)** - Python versions, dependencies, lock file, `uv run`, uv in Docker

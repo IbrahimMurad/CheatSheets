@@ -131,6 +131,8 @@ my_project/
 
 ## New project checklist (the short version)
 
+> **Automated:** [`django-starter/new-project.sh`](../django-starter/SKILL.md) runs Phases 0–9 (+ Celery) for you. The manual steps below are what it does.
+
 1. `uv init --bare`, pin Python, `uv add django django-environ "psycopg[binary]"`, `django-admin startproject config .`, then the users app *before* touching `AUTH_USER_MODEL` (Phase 2).
 2. Copy from the last project: the `pyproject.toml` tool sections, `.pre-commit-config.yaml`, `.envs/`, `compose/`, the three compose files, `justfile`, `.github/`, `.dockerignore`, `.gitignore`. Then rename the project everywhere: `grep -rn old_name`.
 3. `uv run pre-commit install && uv run pre-commit run --all-files`.
