@@ -208,6 +208,7 @@ repos:
       - id: trailing-whitespace
       - id: end-of-file-fixer
       - id: check-yaml
+        args: [--unsafe]          # syntax only: allows compose tags like !reset
       - id: check-toml
       - id: check-json
       - id: check-merge-conflict

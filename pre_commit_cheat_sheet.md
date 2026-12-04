@@ -38,8 +38,8 @@ repos:
     rev: v6.0.0
     hooks:
       - id: check-yaml
-        args: [--allow-multiple-documents]
-        exclude: ^compose/.*\.ya?ml$
+        args: [--unsafe]           # syntax only: allows compose's custom tags (`!reset`, `!override`)
+      # other args: --allow-multiple-documents (k8s-style `---` files); `exclude: <regex>` skips paths
 
   - repo: local                    # local: runs a command from my environment
     hooks:

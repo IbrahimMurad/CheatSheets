@@ -1,6 +1,8 @@
 
 # PostgreSQL Commands Cheat Sheet
 
+> Postgres in my Docker stack: [Backups in Docker](#backups-in-docker).
+
 ## 1. Connecting to PostgreSQL
 | Command | Description |
 | ------- | ----------- |
@@ -510,3 +512,33 @@ GROUP BY d.date
 ORDER BY d.date;
 ```
 
+
+## Backups in Docker
+
+My stack's postgres image carries maintenance scripts (from cookiecutter-django) as commands. Backups land in the `/backups` volume as `backup_YYYY_MM_DDTHH_MM_SS.sql.gz`.
+
+```bash
+docker compose exec postgres backup                     # create
+docker compose exec postgres backups                    # list
+docker compose exec postgres restore <file>             # restore (stop django first)
+docker compose exec postgres rmbackup <file>            # delete
+docker compose cp postgres:/backups/<file> .            # copy out of the volume
+docker compose cp ./<file> postgres:/backups/           # copy in (e.g. prod → local)
+```
+
+Without the scripts (any Postgres container):
+
+```bash
+docker compose exec -T postgres pg_dump -U <user> -Fc <db> > db.dump         # custom format, from the host
+docker compose exec -T postgres pg_restore -U <user> -d <db> --clean --if-exists < db.dump
+docker compose exec postgres psql -U <user> <db>                             # shell
+docker compose exec postgres psql -U <user> <db> -c '\dt'                    # one command
+```
+
+| Rule | Why |
+|------|-----|
+| `-T` when redirecting `<` / `>` | No pseudo-terminal, or the dump gets corrupted with `\r` |
+| App user ≠ `postgres` superuser | The scripts refuse to run as `postgres`. Least privilege |
+| Copy backups **off the server** | Same disk as the DB = lost together |
+| Test a restore now and then | A backup you never restored is a hope, not a backup |
+| Upgrading major version (17 → 18) | Data dir isn't compatible: `backup` → new volume on the new image → `restore` |

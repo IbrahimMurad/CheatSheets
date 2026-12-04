@@ -1,6 +1,8 @@
 
 # Docker Cheat Sheet
 
+> My own setup (compose layout, uv Dockerfiles, problems I've hit): [My Django stack](#my-django-stack).
+
 ## 1. Installation
 
 ### Linux (Ubuntu/Debian)
@@ -1231,6 +1233,106 @@ docker build -t test . --no-cache --progress=plain
 13. **Documentation** - Comment Dockerfiles and compose files
 14. **Version control** - Track Dockerfile changes
 15. **Testing** - Test images before deploying
+
+## My Django stack
+
+What my projects actually use. Full walk-through: [project-setup/](./project-setup/00_roadmap.md) (Phases 5, 7, 8, 9).
+
+### Layout
+
+```
+compose/
+├── local/django/{Dockerfile,start}             # dev image: all deps, runserver, code bind-mounted
+└── production/
+    ├── django/{Dockerfile,start}               # multi-stage, gunicorn, non-root
+    ├── postgres/{Dockerfile,maintenance/}      # + backup/restore commands
+    ├── traefik/{Dockerfile,dynamic.yml}        # TLS + routing
+    ├── nginx/{Dockerfile,default.conf}         # /media/
+    ├── make-envs  deploy                       # server scripts
+docker-compose.local.yml  docker-compose.production.yml  docker-compose.ghcr.yml
+.envs/.local/  .envs/.production.example/  (.envs/.production/ only on the server)
+```
+
+### Compose patterns
+
+```yaml
+services:
+  django: &django                       # anchor: reuse this whole service…
+    build: { context: ., dockerfile: ./compose/local/django/Dockerfile }
+    env_file: [./.envs/.local/.django, ./.envs/.local/.postgres]
+    depends_on:
+      postgres: { condition: service_healthy }   # wait for the healthcheck, not just "started"
+    command: /start
+
+  worker:
+    <<: *django                          # …here, overriding only what differs
+    command: celery -A config worker -l info
+    profiles: [celery]                   # only with: docker compose --profile celery up
+
+  postgres:
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]   # $$ = literal $
+    volumes:
+      - postgres_data:/var/lib/postgresql   # postgres 18+: NOT …/data
+```
+
+| Pattern | Meaning |
+|---------|---------|
+| `env_file:` | Vars **inside the container**. `.env` next to compose = vars for `${…}` **in the YAML** |
+| `${X:?message}` / `${X:-default}` | Required / fallback, in the YAML |
+| `-f a.yml -f b.yml` | Overlay: b merged over a. `build: !reset null` deletes a key |
+| `COMPOSE_FILE=a.yml:b.yml` | In `.env` or exported: every command uses those files |
+| `x-name: &anchor` | `x-` keys are ignored; a place to define reusable blocks |
+| `restart: unless-stopped` | Production: back after crash/reboot |
+| `docker compose config` | Print the final merged YAML: debug anything here first |
+
+### Dockerfile patterns (Python + uv)
+
+```dockerfile
+# Dependencies first, cached until pyproject.toml / uv.lock change:
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    uv sync --locked --no-dev --no-install-project
+COPY . /app
+
+# Multi-stage: build with uv, run without it
+FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim AS build
+FROM python:3.14-slim-trixie AS run          # same Debian/Python → venv still works
+COPY --from=build --chown=django:django /app /app
+```
+
+| Concept | Remember |
+|---------|----------|
+| `--mount=type=cache` | Survives between builds, never ends up in the image |
+| `--mount=type=bind` | A file visible for one `RUN` only, no layer |
+| `ENTRYPOINT` vs `CMD` | `ENTRYPOINT` always runs, `CMD` is the default *argument*/command. `docker compose exec` runs **neither** |
+| `exec gunicorn …` in scripts | The app becomes PID 1 and receives `SIGTERM` → graceful stop |
+| `USER django` | Last, after everything that needs root |
+| `.dockerignore` | Keep `.venv`, `.git`, `.envs` out of the context (smaller, no secrets in images) |
+
+### Daily commands (`just` wraps most)
+
+```bash
+docker compose run --rm django python manage.py migrate    # one-off container, removed after
+docker compose exec django bash                            # inside the RUNNING container
+docker compose logs -f --tail=100 django
+docker compose up -d --force-recreate django               # after editing an env_file
+docker compose build --pull                                # also refresh base images
+docker compose down -v                                     # ⚠️ -v deletes volumes = the database
+```
+
+### Problems I've hit
+
+| Symptom | Cause → fix |
+|---------|-------------|
+| `exec` session uses SQLite / wrong DB | `exec` skips the ENTRYPOINT, so env set there doesn't exist → settings read `POSTGRES_*` directly, no entrypoint |
+| Files created in the container are owned by root on my laptop | Container user ≠ my UID → dev image user with UID 1000 |
+| `toomanyrequests: … pull rate limit` (429) | Docker Hub anonymous limit → `docker login`, or pull `mirror.gcr.io/library/<image>` and `docker tag` it |
+| Postgres 18 container exits at start; the log complains about the data directory / mount | 18 moved the data dir → mount the volume at `/var/lib/postgresql` |
+| `permission denied` on a volume | A named volume is seeded from the image folder only when new → `chown` in the Dockerfile, recreate the volume |
+| Changes to `.envs/*` ignored | `restart` doesn't re-read `env_file` → `up -d --force-recreate` |
+| Build sees old code / no change | Layer cache → check `.dockerignore`, `build --no-cache` as a last resort |
 
 ---
 

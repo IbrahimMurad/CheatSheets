@@ -19,7 +19,7 @@ Files produced: `.github/workflows/ci.yml`, `.github/dependabot.yml`.
 | Matches local Docker | exactly | same Python/Postgres versions, different OS packages |
 | Pitfalls | container user's UID ≠ runner's UID (1001) → can't write `.coverage` into the bind mount | needs system packages (e.g. `gettext`) installed with apt |
 
-The production **image** still gets built on every PR, in Phase 7's workflow, so Docker breakage is caught anyway.
+The production **image** still gets built on every PR, by [Phase 8's build-images workflow](./09_ghcr_registry.md), so Docker breakage is caught anyway.
 
 ---
 
