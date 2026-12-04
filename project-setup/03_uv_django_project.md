@@ -106,7 +106,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"       # where collectstatic copies files 
 STATICFILES_DIRS = [APPS_DIR / "static"]     # project-wide static files
 MEDIA_URL = "media/"
 MEDIA_ROOT = APPS_DIR / "media"              # user uploads
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+# (no DEFAULT_AUTO_FIELD: BigAutoField is the default since Django 6.0)
 ```
 and in `TEMPLATES`: `"DIRS": [APPS_DIR / "templates"],`
 
@@ -268,18 +268,8 @@ django_starter/
 
 ---
 
-## uv cheat sheet (everyday)
+## More uv
 
-| Command | What |
-|---------|------|
-| `uv sync` | make `.venv` match `uv.lock` exactly (after `git pull` or a fresh clone) |
-| `uv add <pkg>` / `uv remove <pkg>` | change deps → updates pyproject + lock + venv |
-| `uv add --dev <pkg>` | dev-only (tests, linters) → `[dependency-groups] dev` (Phase 3) |
-| `uv run <cmd>` | run inside the venv (auto-syncs first) |
-| `uv lock --upgrade-package django` | bump one package within its range |
-| `uv lock --upgrade` | bump everything within ranges (Dependabot does this weekly) |
-| `uv lock --check` / `uv sync --locked` | fail if the lock is stale (used in CI and Docker) |
-| `uv tree` / `uv tree --outdated` | dependency tree / what has newer versions |
-| `uv python list` | installed + downloadable Pythons |
+Everyday commands, workspaces, scripts and troubleshooting: [uv_cheat_sheet.md](../uv_cheat_sheet.md).
 
 Never `pip install` in a uv project: it changes `.venv` without touching `uv.lock`, so the next `uv sync` silently undoes it.
