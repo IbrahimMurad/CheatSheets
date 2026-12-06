@@ -1,7 +1,10 @@
-
 # Git & GitHub Cheat Sheet
 
-## 1. Basic Git Commands
+General reference. See also:
+- **[git_my_workflow.md](./git_my_workflow.md)**: mental model + my daily routine (branches, Claude/Dependabot PRs, server)
+- **[git_scenarios.md](./git_scenarios.md)**: "something went wrong, what do I type?"
+
+## Basic Git Commands
 | Command | Description |
 | ------- | ----------- |
 | `git init` | Initialize a new Git repository locally |
@@ -13,8 +16,11 @@
 | `git log` | View commit history |
 | `git diff` | Show changes between working directory and the staging area |
 | `git diff --staged` | Show changes between staging area and the last commit |
+| `git add -p` | Stage changes hunk by hunk (review while staging) |
+| `git switch <branch>` | Switch branch (modern, branch-only replacement for `checkout`) |
+| `git restore <file>` | Discard edits in a file (modern replacement for `checkout -- <file>`) |
 
-## 2. Git Configuration
+## Git Configuration
 
 ### Configuration Levels
 | Command | Description |
@@ -68,6 +74,8 @@ git config --global core.editor "vim"
 git config --global core.editor "nano"
 
 # Line endings (important for cross-platform)
+# Prefer `* text=auto eol=lf` in the repo's .gitattributes: it wins over autocrlf
+# and applies to everyone who clones. autocrlf is only a per-machine fallback.
 git config --global core.autocrlf true    # Windows (convert LF to CRLF on checkout)
 git config --global core.autocrlf input   # macOS/Linux (convert CRLF to LF on commit)
 git config --global core.autocrlf false   # Don't convert
@@ -131,8 +139,9 @@ git config --global fetch.prune true
 git config --global credential.helper cache
 git config --global credential.helper 'cache --timeout=3600'
 
-# Store credentials (Linux/macOS)
+# Store credentials (Linux/macOS). ⚠️ saves the token in PLAIN TEXT in ~/.git-credentials
 git config --global credential.helper store
+# Better: use SSH keys, or let `gh auth setup-git` make gh the credential helper
 
 # Windows credential manager
 git config --global credential.helper manager
@@ -150,7 +159,7 @@ git config --global alias.br branch
 git config --global alias.ci commit
 
 # More complex aliases
-git config --global alias.unstage 'reset HEAD --'
+git config --global alias.unstage 'restore --staged'
 git config --global alias.last 'log -1 HEAD'
 git config --global alias.visual 'log --graph --oneline --all --decorate'
 git config --global alias.amend 'commit --amend --no-edit'
@@ -314,18 +323,19 @@ cp ~/.gitconfig ~/.gitconfig.backup
 cp ~/dotfiles/gitconfig ~/.gitconfig
 ```
 
-## 3. Branching & Merging
+## Branching & Merging
 | Command | Description |
 | ------- | ----------- |
 | `git branch` | List all branches |
 | `git branch <branch_name>` | Create a new branch |
-| `git checkout <branch_name>` | Switch to another branch |
-| `git checkout -b <branch_name>` | Create a new branch and switch to it |
+| `git switch <branch_name>` | Switch to another branch (old: `git checkout <branch>`) |
+| `git switch -c <branch_name>` | Create a new branch and switch to it (old: `git checkout -b`) |
+| `git switch -` | Go back to the previous branch |
 | `git merge <branch_name>` | Merge the specified branch into the current branch |
 | `git branch -d <branch_name>` | Delete a branch locally |
 | `git push origin --delete <branch_name>` | Delete a branch remotely |
 
-## 3. Syncing with Remote Repositories
+## Syncing with Remote Repositories
 | Command | Description |
 | ------- | ----------- |
 | `git remote add origin <repo_url>` | Link a local repo to a remote repository |
@@ -334,37 +344,42 @@ cp ~/dotfiles/gitconfig ~/.gitconfig
 | `git fetch` | Fetch updates from the remote without merging |
 | `git remote -v` | View your remote repositories |
 
-## 4. Undoing Changes
+## Undoing Changes
 | Command | Description |
 | ------- | ----------- |
-| `git reset <file>` | Unstage a file (remove from staging area) |
-| `git checkout -- <file>` | Discard changes in the working directory |
-| `git revert <commit_hash>` | Create a new commit that undoes the specified commit |
+| `git restore --staged <file>` | Unstage a file, keep the edit (old: `git reset <file>`) |
+| `git restore <file>` | Discard changes in the working directory (old: `git checkout -- <file>`) |
+| `git commit --amend` | Fix the last commit (message or content). Only if not pushed |
+| `git reset --soft HEAD~1` | Undo last commit, keep its changes staged |
+| `git reset HEAD~1` | Undo last commit, keep its changes unstaged |
+| `git revert <commit_hash>` | Create a new commit that undoes the specified commit (safe after push) |
 | `git reset --hard <commit_hash>` | Reset the working directory and staging area to a specific commit (destructive) |
 
-## 5. Stashing Changes
+## Stashing Changes
 | Command | Description |
 | ------- | ----------- |
 | `git stash` | Save changes not ready to commit (clean working directory) |
-| `git stash apply` | Reapply stashed changes |
+| `git stash push -u -m "msg"` | Stash with a label, including untracked files |
+| `git stash pop` | Reapply the latest stash and remove it from the list |
+| `git stash apply` | Reapply stashed changes (keeps the stash) |
 | `git stash list` | List stashed changes |
 | `git stash drop` | Remove a specific stash from the list |
 
-## 6. Collaborating with GitHub
+## Collaborating with GitHub
 | Command | Description |
 | ------- | ----------- |
-| `git fork <repo_url>` | Create a copy of another user’s repository (done on GitHub) |
+| `gh repo fork <owner>/<repo> --clone` | Fork on GitHub and clone it (there is no `git fork`) |
 | `git clone <fork_url>` | Clone your forked repo locally |
 | `git remote add upstream <repo_url>` | Add the original repo as the upstream repository |
 | `git pull upstream <branch>` | Sync your fork with the original repository |
 | `git push origin <branch>` | Push your local changes to your GitHub repository |
 
-## 7. Pull Requests (PRs)
+## Pull Requests (PRs)
 1. **Create a PR**: After pushing your feature branch, go to GitHub, open your repo, and create a pull request from your branch to the `main` (or `develop`) branch.
 2. **Describe Your PR**: Add a meaningful title and description, link any related issues, and request a review.
 3. **Merge PR**: Once approved, merge the PR on GitHub.
 
-## 8. Viewing Commit History
+## Viewing Commit History
 | Command | Description |
 | ------- | ----------- |
 | `git log --oneline` | Show a compact view of commit history |
@@ -372,7 +387,7 @@ cp ~/dotfiles/gitconfig ~/.gitconfig
 | `git log -p` | Show commits and the actual changes made in each commit |
 | `git show <commit_hash>` | Show detailed information about a specific commit |
 
-## 9. Resolving Merge Conflicts
+## Resolving Merge Conflicts
 | Command | Description |
 | ------- | ----------- |
 | `git merge <branch_name>` | Start merging the branch |
@@ -380,7 +395,7 @@ cp ~/dotfiles/gitconfig ~/.gitconfig
 | `git add <file>` | Mark conflict resolution as complete |
 | `git commit` | Commit the merge after resolving conflicts |
 
-## 10. Tagging Commits
+## Tagging Commits
 | Command | Description |
 | ------- | ----------- |
 | `git tag <tag_name>` | Create a tag for a specific commit |
@@ -389,21 +404,21 @@ cp ~/dotfiles/gitconfig ~/.gitconfig
 | `git tag -d <tag_name>` | Delete a local tag |
 | `git push origin --delete <tag_name>` | Delete a tag remotely |
 
-## 11. Squashing Commits
+## Squashing Commits
 | Command | Description |
 | ------- | ----------- |
 | `git rebase -i HEAD~<n>` | Interactively rebase the last `n` commits |
 | Mark `pick` as `squash` | Squash commits into one |
-| `git push --force` | Push squashed commits (overwrite remote history) |
+| `git push --force-with-lease` | Push rewritten commits; refuses if someone else pushed meanwhile (never plain `--force`) |
 
-## 12. Checking Changes
+## Checking Changes
 | Command | Description |
 | ------- | ----------- |
 | `git diff <branch_name>` | View differences between current branch and another branch |
 | `git blame <file>` | View who made changes to each line in a file |
 | `git show <commit_hash>` | Show detailed information for a specific commit |
 
-## 13. Advanced Branching
+## Advanced Branching
 
 ### Branch Management
 | Command | Description |
@@ -427,7 +442,7 @@ git diff --name-only branch1..branch2
 git branch --contains <commit_hash>
 ```
 
-## 14. Cherry-Picking and Patching
+## Cherry-Picking and Patching
 
 ### Cherry-Pick
 | Command | Description |
@@ -452,7 +467,7 @@ git apply <patch_file>
 git am <patch_file>
 ```
 
-## 15. Searching and Finding
+## Searching and Finding
 
 ### Search Commands
 | Command | Description |
@@ -482,7 +497,7 @@ git bisect good  # or git bisect bad
 git bisect reset
 ```
 
-## 16. Submodules and Subtrees
+## Submodules and Subtrees
 
 ### Submodules
 ```bash
@@ -516,7 +531,7 @@ git subtree pull --prefix=<directory> <repository_url> <branch> --squash
 git subtree push --prefix=<directory> <repository_url> <branch>
 ```
 
-## 17. Reflog and Recovery
+## Reflog and Recovery
 
 ### Using Reflog
 | Command | Description |
@@ -530,7 +545,7 @@ git subtree push --prefix=<directory> <repository_url> <branch>
 ```bash
 # Recover deleted branch
 git reflog
-git checkout -b <branch_name> HEAD@{n}
+git switch -c <branch_name> HEAD@{n}
 
 # Recover lost commits
 git fsck --lost-found
@@ -540,7 +555,7 @@ git show <dangling_commit_hash>
 git reset --hard HEAD@{1}
 ```
 
-## 18. Working with Remotes (Advanced)
+## Working with Remotes (Advanced)
 
 ### Remote Management
 | Command | Description |
@@ -567,7 +582,7 @@ git pull --rebase
 git pull origin <branch_name>
 ```
 
-## 19. Rewriting History
+## Rewriting History
 
 ### Interactive Rebase
 ```bash
@@ -605,22 +620,23 @@ git commit --amend --no-edit
 git commit --amend --author="Name <email>"
 ```
 
-### Filter-Branch (Advanced)
+### Rewriting All History: git filter-repo
+`git filter-branch` is deprecated (slow, easy to get wrong). Use [git-filter-repo](https://github.com/newren/git-filter-repo):
 ```bash
-# Remove file from all history
-git filter-branch --tree-filter 'rm -f <file>' HEAD
+uv tool install git-filter-repo
 
-# Change email in all commits
-git filter-branch --env-filter '
-  if [ "$GIT_COMMITTER_EMAIL" = "old@email.com" ]; then
-    export GIT_COMMITTER_EMAIL="new@email.com"
-  fi
-' HEAD
+# Remove a file from all history
+git filter-repo --invert-paths --path path/to/file
+
+# Change an email in all commits (mailmap file: "New Name <new@email> <old@email>")
+git filter-repo --mailmap my-mailmap
 ```
+Every commit hash changes → everyone must re-clone; a force-push is required.
 
-## 20. Git Hooks
+## Git Hooks
 
-Common hooks you can create in `.git/hooks/`:
+Common hooks you can create in `.git/hooks/`. `.git/` isn't committed, so hand-written hooks aren't shared:
+my projects use the **pre-commit** framework instead (`.pre-commit-config.yaml`, see project-setup Phase 3).
 
 ### Pre-commit Hook Example
 ```bash
@@ -643,7 +659,7 @@ fi
 - `pre-push` - Run before push
 - `post-merge` - Run after merge
 
-## 21. Git Aliases
+## Git Aliases
 
 ### Creating Aliases
 ```bash
@@ -665,12 +681,12 @@ git config --global alias.cm "commit -m"
 
 ### Useful Aliases
 ```bash
-git config --global alias.unstage "reset HEAD --"
+git config --global alias.unstage "restore --staged"
 git config --global alias.last "log -1 HEAD"
 git config --global alias.visual "log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit"
 ```
 
-## 22. Git Worktrees
+## Git Worktrees
 
 ### Managing Multiple Working Directories
 ```bash
@@ -687,7 +703,7 @@ git worktree remove ../hotfix-branch
 git worktree prune
 ```
 
-## 23. GitHub CLI (gh)
+## GitHub CLI (gh)
 
 ### Installation and Setup
 ```bash
@@ -708,6 +724,16 @@ gh repo clone <owner>/<repo>
 
 # Create pull request
 gh pr create --title "Title" --body "Description"
+gh pr create --fill                    # title/body from the commits
+
+# CI status of a PR / of the repo
+gh pr checks --watch
+gh run list
+gh run watch
+gh run view --log-failed               # only the failing steps' logs
+
+# Diff of a PR
+gh pr diff <number>
 
 # List pull requests
 gh pr list
@@ -720,6 +746,10 @@ gh pr checkout <number>
 
 # Merge pull request
 gh pr merge <number>
+gh pr merge <number> --squash --delete-branch
+
+# Repo settings
+gh repo edit --delete-branch-on-merge  # auto-delete merged branches on GitHub
 
 # Create issue
 gh issue create --title "Title" --body "Description"
@@ -731,7 +761,7 @@ gh issue list
 gh repo view --web
 ```
 
-## 24. Best Practices
+## Best Practices
 
 ### Commit Messages
 ```
@@ -771,26 +801,21 @@ echo ".env" >> .gitignore
 echo "*.key" >> .gitignore
 echo "secrets.yml" >> .gitignore
 
-# Remove committed secrets (⚠️ DANGER: Rewrites history, requires force push)
-# WARNING: This is destructive! Only use on repositories you control.
-# Consider using git-filter-repo (modern, safer alternative) instead:
-# https://github.com/newren/git-filter-repo
-git filter-branch --force --index-filter \
-  "git rm --cached --ignore-unmatch path/to/secret" \
-  --prune-empty --tag-name-filter cat -- --all
-
-# After running, you MUST force push (dangerous in shared repos):
-# git push --force --all
+# Committed a secret? 1) ROTATE IT FIRST: once pushed, assume it leaked.
+# 2) Stop tracking it:
+git rm --cached path/to/secret && git commit -m "chore: untrack secret"
+# 3) Only if needed, purge history (rewrites every hash, needs a force push):
+git filter-repo --invert-paths --path path/to/secret
 ```
 
-## 25. Troubleshooting
+## Troubleshooting
 
 ### Common Issues and Solutions
 
 #### Detached HEAD State
 ```bash
 # Create branch from detached HEAD
-git checkout -b new-branch-name
+git switch -c new-branch-name
 ```
 
 #### Merge Conflicts
@@ -810,9 +835,9 @@ git merge --abort
 ```bash
 # Move commit to correct branch
 git log  # Copy commit hash
-git checkout correct-branch
+git switch correct-branch
 git cherry-pick <commit-hash>
-git checkout wrong-branch
+git switch wrong-branch
 git reset --hard HEAD~1
 ```
 

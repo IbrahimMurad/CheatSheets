@@ -195,39 +195,73 @@ MyModel.objects.annotate(item_count=Count('items'))
 
 ## 16. Environment Variables and Settings
 
-### Using python-decouple
+### django-environ (my standard, full setup in [project-setup Phase 4](./project-setup/05_env_settings.md))
 ```python
-# settings.py
-from decouple import config
-
-SECRET_KEY = config('SECRET_KEY')
-DEBUG = config('DEBUG', default=False, cast=bool)
-DATABASE_URL = config('DATABASE_URL')
-```
-
-### Using django-environ
-```python
-# settings.py
+# config/settings/base.py
 import environ
 
-env = environ.Env()
-environ.Env.read_env()
+env = environ.Env()          # reads os.environ (docker compose `env_file:` fills it)
+                             # no read_env(): Django never loads .env files itself
 
-SECRET_KEY = env('SECRET_KEY')
-DEBUG = env.bool('DEBUG', default=False)
-DATABASES = {'default': env.db()}
+DEBUG = env.bool("DJANGO_DEBUG", default=False)
+SECRET_KEY = env("DJANGO_SECRET_KEY")                  # required: ImproperlyConfigured if missing
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS")       # "a.com,b.com" → ["a.com", "b.com"]
+DATABASES = {"default": env.db("DATABASE_URL")}        # postgres://user:pass@host:5432/name
+CACHES = {"default": env.cache("REDIS_URL")}           # redis://redis:6379/0
+TIMEOUT = env.int("TIMEOUT", default=30)
+```
+
+| Method | Input → output |
+|--------|----------------|
+| `env("X")` / `env.str` | string |
+| `env.bool("X")` | `true/yes/1/on` → `True` |
+| `env.int` / `env.float` | number |
+| `env.list("X")` | comma-separated → list |
+| `env.dict("X")` | `a=1,b=2` → dict |
+| `env.db("DATABASE_URL")` | URL → `DATABASES` entry |
+| `env.cache("REDIS_URL")` | URL → `CACHES` entry |
+| `env.json("X")` | JSON string → object |
+
+Generate a secret key:
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(50))"
 ```
 
 ## 17. Common Settings Patterns
 
-### Development vs Production
+### Settings package (cookiecutter-django layout)
+```
+config/settings/
+├── base.py         # shared; safe defaults only
+├── local.py        # DEBUG=True, insecure key, SQLite/Postgres default
+├── test.py         # fast hasher, locmem email
+└── production.py   # everything required from env, HTTPS, logging to stdout
+```
 ```python
-# settings/base.py - Common settings
-# settings/development.py - Dev-specific settings
-# settings/production.py - Prod-specific settings
+# local.py
+from .base import *  # noqa: F403      ← take everything, then override
+from .base import env
+DEBUG = True
+```
+```bash
+# choose settings: env var (preferred) or flag
+DJANGO_SETTINGS_MODULE=config.settings.test python manage.py check
+python manage.py check --settings=config.settings.production
+```
+Defaults: `manage.py` / `asgi.py` → `local`, `wsgi.py` → `production`, pytest → `--ds=config.settings.test`.
 
-# Run with specific settings
-python manage.py runserver --settings=myproject.settings.development
+### Email in Django 6.1+: `MAILERS`
+`EMAIL_BACKEND`, `EMAIL_HOST`, … are deprecated (removed in "Django 2028"); mixing them with `MAILERS` raises `ImproperlyConfigured`.
+```python
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {"host": "smtp.example.com", "port": 587,
+                    "username": "u", "password": "p", "use_tls": True},
+    },
+}
+# console (dev): "django.core.mail.backends.console.EmailBackend"
+# locmem (tests): "django.core.mail.backends.locmem.EmailBackend"
 ```
 
 ### INSTALLED_APPS Order
@@ -298,13 +332,18 @@ python manage.py createcachetable
 ### Important Settings for Production
 ```python
 DEBUG = False
-ALLOWED_HOSTS = ['yourdomain.com', 'www.yourdomain.com']
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS")
+CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS")   # https://yourdomain.com
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")      # behind Traefik/nginx
 SECURE_SSL_REDIRECT = True
-SECURE_HSTS_SECONDS = 31536000
+SECURE_HSTS_SECONDS = 60          # raise to 31536000 once HTTPS is proven
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
+DATABASES["default"]["CONN_MAX_AGE"] = 60          # reuse DB connections
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 ```
+`python manage.py check --deploy --settings=config.settings.production` must report no issues.
 
 ## 20. Common Troubleshooting
 

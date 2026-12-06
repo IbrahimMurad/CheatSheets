@@ -28,8 +28,23 @@ A comprehensive collection of developer cheat sheets for quick reference. Each c
   - Performance monitoring
   - Common use cases (caching, sessions, rate limiting, leaderboards)
 
+### Project Setup (my own template) ⭐ start here for any Django project
+- **[Project Setup Roadmap](./project-setup/00_roadmap.md)** - Ordered phases, from an empty folder to a deployed HTTPS site
+  - [0 Machine tools](./project-setup/01_machine_tools.md) · [1 Git repo](./project-setup/02_git_repo_skeleton.md) · [2 uv + Django](./project-setup/03_uv_django_project.md) · [3 Quality gates](./project-setup/04_quality_gates.md) · [4 Env + settings](./project-setup/05_env_settings.md)
+  - [5 Local Docker](./project-setup/06_local_docker.md) · [6 CI](./project-setup/07_ci_github_actions.md) · [7 Production images](./project-setup/08_production_images.md) · [8 GHCR](./project-setup/09_ghcr_registry.md) · [9 Server & deploys](./project-setup/10_deploy_server.md)
+  - [Add-ons: Redis + Celery](./project-setup/11_addons.md)
+- **[django-starter](./django-starter/SKILL.md)** - The whole roadmap as one script: `django-starter/new-project.sh` (prompts like cookiecutter, one commit per phase)
+
+### Python Tooling
+- **[uv](./uv_cheat_sheet.md)** - Python versions, dependencies, lock file, `uv run`, uv in Docker
+- **[ruff & mypy](./ruff_mypy_cheat_sheet.md)** - Lint, format, type-check (django-stubs)
+- **[pytest](./pytest_cheat_sheet.md)** - pytest-django, fixtures, factory-boy, coverage
+- **[pre-commit](./pre_commit_cheat_sheet.md)** - Git hooks, local hooks via `uv run`, autoupdate
+- **[just](./just_cheat_sheet.md)** - The project's command runner (`justfile`)
+
 ### Version Control & DevOps
 - **[Docker](./docker_cheat_sheet.md)** - Docker containerization and orchestration
+  - **[My Django stack](./docker_cheat_sheet.md#my-django-stack)**: compose patterns, uv Dockerfiles, problems I've hit
   - Installation (Linux, macOS, Windows)
   - Container and image management
   - Networking and volumes
@@ -40,6 +55,10 @@ A comprehensive collection of developer cheat sheets for quick reference. Each c
   - Security and performance tips
   - Multi-platform builds
 
+- **[GitHub Actions](./github_actions_cheat_sheet.md)** - Workflows, CI with Postgres, GHCR publishing, Dependabot
+
+- **[Reverse Proxy: Traefik & nginx](./reverse_proxy_cheat_sheet.md)** - TLS with Let's Encrypt, routing, media, testing with curl
+
 - **[Git & GitHub](./git_github_cheat_sheet.md)** - Git version control and GitHub workflows
   - Basic Git operations
   - Branching and merging strategies
@@ -48,6 +67,9 @@ A comprehensive collection of developer cheat sheets for quick reference. Each c
   - Git hooks and aliases
   - Best practices and troubleshooting
 
+- **[Git — My Workflow](./git_my_workflow.md)** - Mental model + my routine: branches, Claude/Copilot & Dependabot PRs, server pulls
+- **[Git — Scenarios](./git_scenarios.md)** - "Something went wrong, what do I type?" playbook for my stack
+
 - **[SSH](./ssh_cheat_sheet.md)** - SSH usage and security
   - Key generation and management
   - Remote server connections
@@ -55,11 +77,6 @@ A comprehensive collection of developer cheat sheets for quick reference. Each c
   - SCP and SFTP file transfers
   - Security best practices
   - Comprehensive troubleshooting guide
-
-- **[Git & GitHub Workflow](./Git&GitHub_work_flow_CheatSheet)** - Example workflow script
-  - Feature branch workflow
-  - Pull request process
-  - Branch management automation
 
 ### Frontend Development
 - **[Next.js Google Fonts](./next-google-fonts.md)** - Next.js font optimization
@@ -211,7 +228,7 @@ Looking for a specific command? Here are some quick links:
 
 ## 📊 Cheat Sheet Statistics
 
-- **Total Cheat Sheets**: 8
+- **Total Cheat Sheets**: 17 + the 11-step project setup guide
 - **Total Commands**: 700+
 - **Examples**: 150+
 - **Use Cases**: 75+
@@ -254,7 +271,7 @@ If you find these cheat sheets helpful:
 
 ---
 
-**Last Updated**: January 2026
+**Last Updated**: December 2026
 
 **Maintained by**: Community Contributors
 
